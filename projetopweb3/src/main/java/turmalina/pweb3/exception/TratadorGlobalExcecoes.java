@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import turmalina.pweb3.dto.ErroResposta;
 import turmalina.pweb3.dto.ErroResposta.ErroCampo;
@@ -24,13 +25,26 @@ import turmalina.pweb3.dto.ErroResposta.ErroCampo;
 @RestControllerAdvice
 public class TratadorGlobalExcecoes extends ResponseEntityExceptionHandler {
 
-    @ExceptionHandler(CavernaNaoEncontradaException.class)
-    public ResponseEntity<Object> tratarNaoEncontrada(CavernaNaoEncontradaException exception, WebRequest request) {
+    @ExceptionHandler({
+        CavernaNaoEncontradaException.class,
+        ExpedicaoNaoEncontradaException.class
+    })
+    public ResponseEntity<Object> tratarNaoEncontrada(
+            RuntimeException exception,
+            WebRequest request) {
+
         return responder(HttpStatus.NOT_FOUND, exception.getMessage(), request);
     }
 
-    @ExceptionHandler({CodigoAmbientalEmUsoException.class, CavernaEmUsoException.class})
-    public ResponseEntity<Object> tratarConflito(RuntimeException exception, WebRequest request) {
+    @ExceptionHandler({
+        CodigoAmbientalEmUsoException.class,
+        CavernaEmUsoException.class,
+        CodigoExpedicaoEmUsoException.class
+    })
+    public ResponseEntity<Object> tratarConflito(
+            RuntimeException exception,
+            WebRequest request) {
+
         return responder(HttpStatus.CONFLICT, exception.getMessage(), request);
     }
 
@@ -39,6 +53,18 @@ public class TratadorGlobalExcecoes extends ResponseEntityExceptionHandler {
         var erro = new ErroCampo(exception.getParametro(), exception.getMessage());
         return createResponseEntity(montarErro(HttpStatus.BAD_REQUEST, "Parâmetro inválido.", request, List.of(erro)),
                 HttpHeaders.EMPTY, HttpStatus.BAD_REQUEST, request);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Object> tratarConflitoIntegridade(
+            DataIntegrityViolationException exception,
+            WebRequest request) {
+
+        return responder(
+            HttpStatus.CONFLICT,
+            "A operação viola uma restrição de integridade dos dados.",
+            request
+        );
     }
 
     @Override

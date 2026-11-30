@@ -23,13 +23,4 @@
 ## Fetch
 
     O FetchType.LAZY foi utilizado em todas as associações para evitar o carregamento automático extenso de objetos, pois uma expedição pode possuir setores, participantes, plano de segurança, coletas e amostras, além de se relacionar com pessoas, equipamentos e documentos. Dessa forma, cada relacionamento é carregado apenas quando necessário. Nas consultas de listagem, devem ser utilizadas projeções contendo somente os dados exibidos; nas consultas de detalhes, os relacionamentos necessários devem ser obtidos por meio de fetch join, evitando o problema N+1. Os arquivos binários também foram configurados com carregamento tardio e devem ser recuperados por consultas específicas de download, impedindo que sejam carregados em consultas comuns.
-
-## Consulta dinâmica com Criteria API
-
-`ExpedicaoRepository` estende `ExpedicaoRepositoryCustom`, cuja implementação concreta é `ExpedicaoRepositoryImpl`, seguindo o exemplo da aula de Spring Data JPA. O método `buscarComFiltros` usa `EntityManager`, `CriteriaBuilder` e `CriteriaQuery`, com predicados criados somente para os filtros informados: situação, intervalo de início previsto, caverna, orçamento mínimo e dificuldade dos setores. Os predicados são combinados com AND; os limites de período e orçamento são inclusivos.
-
-A consulta faz um join com caverna para obter seu identificador e nome na própria projeção `ExpedicaoResumoResponse`. O join com setores só é criado quando há filtro de dificuldade. Por ser uma associação muitos-para-muitos, diferentes setores podem produzir várias linhas para a mesma expedição. A seleção usa DISTINCT, e uma consulta separada de contagem usa COUNT(DISTINCT id), reutilizando a construção dos filtros com novas raízes e joins. Isso mantém a deduplicação e o total da página coerentes.
-
-A paginação usa `setFirstResult` e `setMaxResults`, aplicados após a deduplicação pelo banco, sem fetch de coleções. A ordenação aceita apenas os campos selecionados pela projeção, evitando referências arbitrárias e respeitando a exigência do PostgreSQL de que expressões de ORDER BY façam parte de um SELECT DISTINCT. O identificador desempata resultados com valores iguais. A consulta resumida não materializa as entidades nem navega por suas associações; portanto, não precisa carregar planos, setores ou arquivos binários para montar a resposta.
-
-Ao inspecionar o SQL gerado pelo Hibernate, devem ser observados: seleção apenas das colunas do resumo; join entre expedição e caverna; joins com a tabela de junção e setor somente quando há filtro de dificuldade; WHERE apenas com os filtros presentes; DISTINCT na seleção; ordenação e limites de página; e uma segunda consulta com COUNT(DISTINCT id). A forma exata e os aliases dependem do Hibernate. O README descreve como habilitar a exibição do SQL para obter a evidência da execução com PostgreSQL.
+    

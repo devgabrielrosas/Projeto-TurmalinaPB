@@ -1,5 +1,8 @@
 package turmalina.pweb3.service;
 
+import java.io.IOException;
+import org.springframework.web.multipart.MultipartFile;
+import turmalina.pweb3.exception.MapaNaoEncontradoException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -196,4 +199,43 @@ public class ExpedicaoService {
 
         return mapper.paraResposta(repository.saveAndFlush(expedicao));
     }
+
+    @Transactional
+    public void enviarMapa(Long id, MultipartFile arquivo) {
+
+        Expedicao expedicao = buscarExpedicao(id);
+
+        if (arquivo.isEmpty()) {
+            throw new ParametroInvalidoException(
+                "arquivo",
+                "O arquivo não pode estar vazio."
+            );
+        }
+
+        try {
+            expedicao.getPlanoSeguranca().setMapaRota(arquivo.getBytes());
+
+            repository.saveAndFlush(expedicao);
+
+        } catch (IOException e) {
+            throw new IllegalStateException(
+                "Não foi possível ler o arquivo.", e
+            );
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] baixarMapa(Long id) {
+
+        Expedicao expedicao = buscarExpedicao(id);
+
+        byte[] mapa = expedicao.getPlanoSeguranca().getMapaRota();
+
+        if (mapa == null || mapa.length == 0) {
+            throw new MapaNaoEncontradoException(id);
+        }
+
+        return mapa;
+    }
+
 }

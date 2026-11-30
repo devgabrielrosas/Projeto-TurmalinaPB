@@ -1,8 +1,5 @@
 package turmalina.pweb3.service;
 
-import java.sql.SQLException;
-
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -10,7 +7,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import turmalina.pweb3.dto.CavernaRequest;
 import turmalina.pweb3.dto.CavernaResponse;
-import turmalina.pweb3.exception.CavernaEmUsoException;
 import turmalina.pweb3.exception.CavernaNaoEncontradaException;
 import turmalina.pweb3.exception.CodigoAmbientalEmUsoException;
 import turmalina.pweb3.mapper.CavernaMapper;
@@ -19,9 +15,6 @@ import turmalina.pweb3.repository.CavernaRepository;
 
 @Service
 public class CavernaService {
-
-    private static final String VIOLACAO_CHAVE_ESTRANGEIRA = "23503";
-    private static final String VIOLACAO_UNICIDADE = "23505";
 
     private final CavernaRepository repository;
     private final CavernaMapper mapper;
@@ -37,7 +30,8 @@ public class CavernaService {
             throw new CodigoAmbientalEmUsoException(request.codigoAmbiental());
         }
 
-        return salvar(mapper.paraEntidade(request));
+        Caverna caverna = mapper.paraEntidade(request);
+        return mapper.paraResposta(repository.saveAndFlush(caverna));
     }
 
     @Transactional(readOnly = true)
@@ -58,41 +52,18 @@ public class CavernaService {
         }
 
         mapper.atualizar(request, caverna);
-        return salvar(caverna);
+        return mapper.paraResposta(repository.saveAndFlush(caverna));
     }
 
     @Transactional
     public void excluir(Long id) {
         Caverna caverna = buscarCaverna(id);
 
-        try {
-            repository.delete(caverna);
-            repository.flush();
-        } catch (DataIntegrityViolationException exception) {
-            if (temSqlState(exception, VIOLACAO_CHAVE_ESTRANGEIRA)) {
-                throw new CavernaEmUsoException(id, exception);
-            }
-            throw exception;
-        }
+        repository.delete(caverna);
+        repository.flush();
     }
 
     private Caverna buscarCaverna(Long id) {
         return repository.findById(id).orElseThrow(() -> new CavernaNaoEncontradaException(id));
-    }
-
-    private CavernaResponse salvar(Caverna caverna) {
-        try {
-            return mapper.paraResposta(repository.saveAndFlush(caverna));
-        } catch (DataIntegrityViolationException exception) {
-            if (temSqlState(exception, VIOLACAO_UNICIDADE)) {
-                throw new CodigoAmbientalEmUsoException(caverna.getCodigoAmbiental(), exception);
-            }
-            throw exception;
-        }
-    }
-
-    private boolean temSqlState(DataIntegrityViolationException exception, String sqlState) {
-        return exception.getMostSpecificCause() instanceof SQLException causa
-                && sqlState.equals(causa.getSQLState());
     }
 }

@@ -26,6 +26,24 @@ $env:DB_USER = 'turmalina'
 $env:DB_PASSWORD = 'sua-senha-local'
 ```
 
+Defina também `APP_JWT_SECRET` em todos os comandos de inicialização. Ela deve ser uma chave de pelo menos 32 bytes codificada em Base64. Para executar o perfil `carga-inicial`, defina `APP_DEMO_PASSWORD` com a senha dos usuários de demonstração.
+
+```bash
+export APP_JWT_SECRET="$(openssl rand -base64 32)"
+export APP_DEMO_PASSWORD='senha-local-de-demonstracao'
+```
+
+No PowerShell:
+
+```powershell
+$chaveJwt = New-Object byte[] 32
+$gerador = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$gerador.GetBytes($chaveJwt)
+$gerador.Dispose()
+$env:APP_JWT_SECRET = [Convert]::ToBase64String($chaveJwt)
+$env:APP_DEMO_PASSWORD = 'senha-local-de-demonstracao'
+```
+
 ## Compilar e executar
 
 ```console
@@ -46,6 +64,15 @@ java -jar target/projetopweb3-1.0-SNAPSHOT.jar --spring.main.web-application-typ
 ```
 
 A carga verifica se a expedição de referência já existe antes de gravar os dados de exemplo. A demonstração imprime os resultados das consultas nomeadas e o tamanho dos arquivos binários recuperados.
+
+## Testar pelo Swagger UI
+
+Com a carga inicial executada e o servidor em execução, abra o [Swagger UI](http://localhost:8080/swagger-ui/index.html). A especificação em JSON fica em [`/v3/api-docs`](http://localhost:8080/v3/api-docs).
+
+1. Abra `POST /api/auth/login` no grupo **Autenticação**. Clique em **Try it out** e informe `login` e `senha`. A carga cria os usuários `consulta`, `pesquisador` e `admin` com a senha inicial definida em `APP_DEMO_PASSWORD`.
+2. Copie o campo `token` da resposta. Clique em **Authorize** e cole o valor no campo `bearerAuth`, sem o prefixo `Bearer`.
+3. Teste `GET /api/cavernas` ou `GET /api/expedicoes`. Para criar, alterar, excluir ou enviar um mapa, autentique-se como `pesquisador` ou `admin`.
+4. Em `POST /api/expedicoes/{id}/mapa`, informe o ID e selecione um arquivo no campo `arquivo`. Use `GET /api/expedicoes/{id}/mapa` para baixar o binário.
 
 ## Consultar expedições com filtros
 
@@ -74,4 +101,4 @@ Cada resumo contém `id`, `codigo`, `titulo`, `cavernaId`, `cavernaNome`, `inici
 
 A projeção consulta somente os campos exibidos, sem carregar entidades completas, coleções ou arquivos binários. `DISTINCT` e `COUNT(DISTINCT id)` evitam duplicar expedições e inflar a contagem quando vários setores atendem ao filtro. Sem filtro de dificuldade, a busca também inclui expedições sem setores.
 
-Para inspecionar o SQL na demonstração, inicie o servidor com `--spring.jpa.show-sql=true --spring.jpa.properties.hibernate.format_sql=true` e execute as requisições. A consulta está exposta por `ExpedicaoConsultaController` e `ExpedicaoConsultaService`; ao concluir o CRUD, a listagem deve reutilizar esse caso de uso, mantendo um único mapeamento para `GET /api/expedicoes`.
+Para inspecionar o SQL na demonstração, inicie o servidor com `--spring.jpa.show-sql=true --spring.jpa.properties.hibernate.format_sql=true` e execute as requisições autenticadas. `ExpedicaoController` expõe a consulta e `ExpedicaoService` delega a busca ao repositório customizado.

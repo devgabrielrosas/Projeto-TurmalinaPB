@@ -42,7 +42,6 @@ public class TratadorGlobalExcecoes extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler({
         CodigoAmbientalEmUsoException.class,
-        CavernaEmUsoException.class,
         CodigoExpedicaoEmUsoException.class
     })
     public ResponseEntity<Object> tratarConflito(

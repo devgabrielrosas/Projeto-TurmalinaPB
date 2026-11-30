@@ -27,7 +27,8 @@ public class TratadorGlobalExcecoes extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler({
         CavernaNaoEncontradaException.class,
-        ExpedicaoNaoEncontradaException.class
+        ExpedicaoNaoEncontradaException.class,
+        MapaNaoEncontradoException.class
     })
     public ResponseEntity<Object> tratarNaoEncontrada(
             RuntimeException exception,

@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import jakarta.validation.Valid;
 
@@ -37,7 +38,7 @@ public class ExpedicaoController {
     public ExpedicaoController(ExpedicaoService service) {
         this.service = service;
     }
-
+    @PreAuthorize("hasAnyRole('PESQUISADOR', 'ADMINISTRADOR')")
     @PostMapping
     public ResponseEntity<ExpedicaoResponse> criar(
             @Valid @RequestBody ExpedicaoRequest request) {
@@ -74,7 +75,7 @@ public class ExpedicaoController {
 
         return service.atualizar(id, request);
     }
-
+    @PreAuthorize("hasAnyRole('PESQUISADOR', 'ADMINISTRADOR')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> excluir(@PathVariable Long id) {
 

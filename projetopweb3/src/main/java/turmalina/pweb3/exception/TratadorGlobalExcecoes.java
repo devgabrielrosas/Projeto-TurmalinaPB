@@ -18,9 +18,12 @@ import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.access.AccessDeniedException;
 
 import turmalina.pweb3.dto.ErroResposta;
 import turmalina.pweb3.dto.ErroResposta.ErroCampo;
+
 
 @RestControllerAdvice
 public class TratadorGlobalExcecoes extends ResponseEntityExceptionHandler {
@@ -64,6 +67,30 @@ public class TratadorGlobalExcecoes extends ResponseEntityExceptionHandler {
         return responder(
             HttpStatus.CONFLICT,
             "A operação viola uma restrição de integridade dos dados.",
+            request
+        );
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<Object> tratarNaoAutenticado(
+            AuthenticationException exception,
+            WebRequest request) {
+
+        return responder(
+            HttpStatus.UNAUTHORIZED,
+            "Credenciais inválidas ou autenticação necessária.",
+            request
+        );
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Object> tratarAcessoNegado(
+            AccessDeniedException exception,
+            WebRequest request) {
+
+        return responder(
+            HttpStatus.FORBIDDEN,
+            "Você não possui permissão para realizar esta operação.",
             request
         );
     }

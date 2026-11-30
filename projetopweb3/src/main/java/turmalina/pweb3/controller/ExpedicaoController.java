@@ -1,7 +1,10 @@
 package turmalina.pweb3.controller;
 
 import java.net.URI;
-
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
@@ -79,4 +82,32 @@ public class ExpedicaoController {
 
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping(
+        value = "/{id}/mapa",
+        consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    public ResponseEntity<Void> enviarMapa(
+            @PathVariable Long id,
+            @RequestParam("arquivo") MultipartFile arquivo) {
+
+        service.enviarMapa(id, arquivo);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/mapa")
+    public ResponseEntity<byte[]> baixarMapa(@PathVariable Long id) {
+
+        byte[] mapa = service.baixarMapa(id);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(
+                    HttpHeaders.CONTENT_DISPOSITION,
+                    "attachment; filename=\"mapa-" + id + ".bin\""
+                )
+                .body(mapa);
+    }
+
 }

@@ -1,104 +1,214 @@
-# TurmalinaPB
+# Turmalina PB
 
-Projeto Java para gestão de cavernas e expedições com Spring Boot, Spring MVC, Spring Data JPA e PostgreSQL.
+API REST para gestão de cavernas e expedições científicas subterrâneas, desenvolvida na disciplina de Programação para Web III.
 
-## Configurar o banco
+## Tecnologias
 
-Use Java 17 ou superior, Maven e uma instância PostgreSQL. Crie o banco `turmalinapb` e use um usuário com acesso para criar e atualizar suas tabelas. Em um banco local de desenvolvimento, por exemplo, um administrador pode executar estes comandos no `psql`:
+- Java 17, Spring Boot, Spring MVC e Spring Data JPA (Hibernate)
+- PostgreSQL e Maven
+- MapStruct, Lombok e Bean Validation
+- Spring Security, JWT e BCrypt
+- OpenAPI/Swagger e Postman
+
+## 1. Pré-requisitos
+
+- JDK 17 ou 21.
+- Apache Maven 3.9.x.
+- PostgreSQL em execução (pgAdmin opcional para administrar o banco).
+- Git, caso o projeto seja clonado.
+- Postman, caso seja utilizado para testar a API.
+
+Verifique se o Java e o Maven estão configurados:
+
+```bash
+java -version
+mvn -version
+```
+
+O Maven deve indicar que está utilizando um JDK compatível com o projeto.
+
+## 2. Clonar o projeto
+
+```bash
+git clone https://github.com/devgabrielrosas/Projeto-TurmalinaPB.git
+cd Projeto-TurmalinaPB/projetopweb3
+```
+
+Se já tiver baixado o projeto, basta abrir o terminal na pasta `projetopweb3`, onde está o `pom.xml`.
+
+## 3. Criar o banco de dados
+
+No pgAdmin, conecte-se ao PostgreSQL, abra o Query Tool do banco `postgres` e execute:
 
 ```sql
-CREATE ROLE turmalina LOGIN;
-\password turmalina
-CREATE DATABASE turmalinapb OWNER turmalina;
+CREATE DATABASE turmalinapb;
 ```
 
-Defina as variáveis no mesmo terminal usado para iniciar a aplicação. Substitua o valor de exemplo da senha pela senha do seu usuário local. `DB_URL` é opcional e o padrão é `jdbc:postgresql://localhost:5432/turmalinapb`.
+Este passo é necessário apenas se o banco ainda não existir. Não é necessário criar as tabelas ou inserir os dados manualmente.
 
-```bash
-export DB_USER=turmalina
-export DB_PASSWORD='sua-senha-local'
-```
+## 4. Configurar e executar a aplicação
 
-No PowerShell:
+### Windows (PowerShell)
+
+Execute o bloco abaixo no terminal aberto dentro de `projetopweb3`:
 
 ```powershell
-$env:DB_USER = 'turmalina'
-$env:DB_PASSWORD = 'sua-senha-local'
+$env:DB_USER = "postgres"
+$env:DB_PASSWORD = Read-Host "Senha do PostgreSQL"
+$env:APP_DEMO_PASSWORD = Read-Host "Senha dos usuarios de demonstracao"
+
+$chave = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($chave)
+$rng.Dispose()
+$env:APP_JWT_SECRET = [Convert]::ToBase64String($chave)
+
+mvn spring-boot:run "-Dspring-boot.run.profiles=carga-inicial"
 ```
 
-Defina também `APP_JWT_SECRET` em todos os comandos de inicialização. Ela deve ser uma chave de pelo menos 32 bytes codificada em Base64. Para executar o perfil `carga-inicial`, defina `APP_DEMO_PASSWORD` com a senha dos usuários de demonstração.
+### Linux ou macOS (Bash, com OpenSSL instalado)
 
 ```bash
+export DB_USER=postgres
+read -rs -p "Senha do PostgreSQL: " DB_PASSWORD; echo
+export DB_PASSWORD
+read -rs -p "Senha dos usuarios de demonstracao: " APP_DEMO_PASSWORD; echo
+export APP_DEMO_PASSWORD
 export APP_JWT_SECRET="$(openssl rand -base64 32)"
-export APP_DEMO_PASSWORD='senha-local-de-demonstracao'
+
+mvn spring-boot:run -Dspring-boot.run.profiles=carga-inicial
 ```
 
-No PowerShell:
+O Maven baixa as dependências, compila o projeto e inicia a aplicação. O Hibernate cria ou atualiza as tabelas e o perfil `carga-inicial` popula o banco com dados e usuários de demonstração.
 
-```powershell
-$chaveJwt = New-Object byte[] 32
-$gerador = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-$gerador.GetBytes($chaveJwt)
-$gerador.Dispose()
-$env:APP_JWT_SECRET = [Convert]::ToBase64String($chaveJwt)
-$env:APP_DEMO_PASSWORD = 'senha-local-de-demonstracao'
+A API estará disponível em `http://localhost:8080`.
+
+### Observações
+
+- Se utilizar outro usuário do PostgreSQL, altere `DB_USER` para o usuário que possui as permissões necessárias no banco.
+- A URL padrão é `jdbc:postgresql://localhost:5432/turmalinapb`. Configure `DB_URL` somente se utilizar outro endereço, porta ou banco.
+- A senha do PostgreSQL e a senha dos usuários da API são independentes.
+- A senha de demonstração é utilizada na criação dos usuários; não redefine a senha dos usuários já cadastrados.
+- As variáveis definidas pelos comandos acima valem para o terminal atual. Ao abrir outro terminal, execute novamente o bloco de inicialização. Uma nova chave JWT invalida os tokens anteriores.
+- Não publique senhas, chaves JWT ou tokens no repositório.
+
+Para encerrar a aplicação, utilize `Ctrl+C`.
+
+## 5. Autenticação
+
+A carga inicial disponibiliza os seguintes usuários:
+
+| Login | Perfil | Permissões |
+| --- | --- | --- |
+| `consulta` | CONSULTA | Consultar, listar e baixar mapas |
+| `pesquisador` | PESQUISADOR | Consultar, cadastrar, atualizar, excluir e manipular mapas |
+| `admin` | ADMINISTRADOR | Consultar, cadastrar, atualizar, excluir e manipular mapas |
+
+Os usuários são criados com a senha informada em `APP_DEMO_PASSWORD`, armazenada no banco como hash BCrypt.
+
+Para autenticar, envie uma requisição `POST` para `/api/auth/login` com o corpo JSON:
+
+```json
+{
+    "login": "admin",
+    "senha": "sua-senha-de-demonstracao"
+}
 ```
 
-## Compilar e executar
+A resposta contém o token JWT, o tipo de autenticação e o tempo de validade. O token possui duração configurada de 900 segundos (15 minutos).
 
-```console
-cd projetopweb3
-mvn clean package
-java -jar target/projetopweb3-1.0-SNAPSHOT.jar
+Nas requisições protegidas, envie o token no cabeçalho:
+
+```http
+Authorization: Bearer SEU_TOKEN
 ```
 
-O servidor usa a porta `8080` por padrão. O Hibernate cria ou atualiza as tabelas na inicialização, usando a configuração `ddl-auto=update` para o ambiente de desenvolvimento.
+## 6. Testar pelo Swagger
 
-## Carregar dados e demonstrar consultas
+Com a aplicação em execução, acesse:
 
-Com o JAR compilado, ative os perfis abaixo para executar a carga inicial e a demonstração em processos sem servidor HTTP.
+- Swagger UI: http://localhost:8080/swagger-ui/index.html
+- OpenAPI (JSON): http://localhost:8080/v3/api-docs
 
-```console
-java -jar target/projetopweb3-1.0-SNAPSHOT.jar --spring.main.web-application-type=none --spring.profiles.active=carga-inicial
-java -jar target/projetopweb3-1.0-SNAPSHOT.jar --spring.main.web-application-type=none --spring.profiles.active=demonstrar-consultas --spring.jpa.show-sql=true
-```
+1. Abra `POST /api/auth/login` e clique em **Try it out**.
+2. Informe o login e a senha de demonstração e execute a requisição.
+3. Copie o valor do campo `token` da resposta.
+4. Clique em **Authorize** e cole o token em `bearerAuth`, sem o prefixo `Bearer`.
+5. Execute os endpoints desejados.
 
-A carga verifica se a expedição de referência já existe antes de gravar os dados de exemplo. A demonstração imprime os resultados das consultas nomeadas e o tamanho dos arquivos binários recuperados.
+## 7. Testar pelo Postman
 
-## Testar pelo Swagger UI
+Caso tenha recebido a coleção de testes em JSON, importe-a pelo botão **Import** do Postman.
 
-Com a carga inicial executada e o servidor em execução, abra o [Swagger UI](http://localhost:8080/swagger-ui/index.html). A especificação em JSON fica em [`/v3/api-docs`](http://localhost:8080/v3/api-docs).
+Para testar manualmente, utilize a URL base `http://localhost:8080` e o endpoint de login. Em cada requisição protegida, selecione **Authorization > Bearer Token** e informe o token recebido.
 
-1. Abra `POST /api/auth/login` no grupo **Autenticação**. Clique em **Try it out** e informe `login` e `senha`. A carga cria os usuários `consulta`, `pesquisador` e `admin` com a senha inicial definida em `APP_DEMO_PASSWORD`.
-2. Copie o campo `token` da resposta. Clique em **Authorize** e cole o valor no campo `bearerAuth`, sem o prefixo `Bearer`.
-3. Teste `GET /api/cavernas` ou `GET /api/expedicoes`. Para criar, alterar, excluir ou enviar um mapa, autentique-se como `pesquisador` ou `admin`.
-4. Em `POST /api/expedicoes/{id}/mapa`, informe o ID e selecione um arquivo no campo `arquivo`. Use `GET /api/expedicoes/{id}/mapa` para baixar o binário.
+Gere um novo token quando ele expirar ou quando a aplicação for iniciada com uma nova chave JWT.
 
-## Consultar expedições com filtros
+## 8. Endpoints
 
-`GET /api/expedicoes` retorna uma página de resumos usando Criteria API. Todos os filtros são opcionais e, quando combinados, precisam ser satisfeitos simultaneamente.
+| Método | Endpoint | Operação |
+| --- | --- | --- |
+| POST | `/api/auth/login` | Autenticar usuário |
+| GET | `/api/cavernas` | Listar cavernas |
+| GET | `/api/cavernas/{id}` | Consultar caverna |
+| POST | `/api/cavernas` | Cadastrar caverna |
+| PUT | `/api/cavernas/{id}` | Atualizar caverna |
+| DELETE | `/api/cavernas/{id}` | Excluir caverna |
+| GET | `/api/expedicoes` | Listar e filtrar expedições |
+| GET | `/api/expedicoes/{id}` | Consultar expedição |
+| POST | `/api/expedicoes` | Cadastrar expedição |
+| PUT | `/api/expedicoes/{id}` | Atualizar expedição |
+| DELETE | `/api/expedicoes/{id}` | Excluir expedição |
+| POST | `/api/expedicoes/{id}/mapa` | Enviar mapa da rota |
+| GET | `/api/expedicoes/{id}/mapa` | Baixar mapa da rota |
+
+Para enviar um mapa, utilize `multipart/form-data` com o campo `arquivo` do tipo arquivo. O tamanho máximo é de 10 MB.
+
+## 9. Consulta de expedições com Criteria API
+
+O endpoint `GET /api/expedicoes` permite combinar os seguintes filtros opcionais:
 
 | Parâmetro | Descrição |
 | --- | --- |
-| `situacao` | `PLANEJADA`, `AUTORIZADA`, `EM_ANDAMENTO`, `CONCLUIDA` ou `CANCELADA` |
-| `inicioDe` | Limite inferior inclusivo de `inicioPrevisto`, no formato `2026-01-01T00:00:00` |
-| `inicioAte` | Limite superior inclusivo de `inicioPrevisto`, no mesmo formato; deve ser igual ou posterior a `inicioDe` |
-| `cavernaId` | Identificador positivo da caverna |
-| `orcamentoMinimo` | Orçamento aprovado mínimo inclusivo, não negativo, com até 12 dígitos inteiros e 2 decimais; exemplo: `1500.00` |
-| `dificuldadeSetor` | Exige pelo menos um setor abrangido com nível `BAIXO`, `MODERADO`, `ALTO` ou `EXTREMO` |
+| `situacao` | PLANEJADA, AUTORIZADA, EM_ANDAMENTO, CONCLUIDA ou CANCELADA |
+| `inicioDe` | Data e hora mínimas de início previsto (inclusive) |
+| `inicioAte` | Data e hora máximas de início previsto (inclusive) |
+| `cavernaId` | ID da caverna associada |
+| `orcamentoMinimo` | Valor mínimo do orçamento aprovado |
+| `dificuldadeSetor` | BAIXO, MODERADO, ALTO ou EXTREMO |
 
-Os parâmetros `page`, `size` e `sort` controlam a paginação e a ordenação. A primeira página é `0`, o tamanho padrão é `20` e a ordem padrão é `id,asc`. Podem ser usados vários parâmetros `sort`, com direção `asc` ou `desc`. Os campos permitidos são `id`, `codigo`, `titulo`, `inicioPrevisto`, `terminoPrevisto`, `orcamentoAprovado`, `situacao`, `caverna.id` e `caverna.nome`. O identificador é usado para desempatar a ordenação.
-
-Exemplos de requisições:
+Exemplos:
 
 ```http
 GET /api/expedicoes
-GET /api/expedicoes?situacao=AUTORIZADA&inicioDe=2026-01-01T00:00:00&inicioAte=2026-12-31T23:59:59&cavernaId=1&orcamentoMinimo=1500.00
-GET /api/expedicoes?dificuldadeSetor=ALTO&page=0&size=10&sort=caverna.nome,asc&sort=inicioPrevisto,desc
+GET /api/expedicoes?situacao=AUTORIZADA
+GET /api/expedicoes?situacao=AUTORIZADA&orcamentoMinimo=1500.00
+GET /api/expedicoes?inicioDe=2026-01-01T00:00:00&inicioAte=2026-12-31T23:59:59
+GET /api/expedicoes?dificuldadeSetor=ALTO&page=0&size=10&sort=id,asc
 ```
 
-Cada resumo contém `id`, `codigo`, `titulo`, `cavernaId`, `cavernaNome`, `inicioPrevisto`, `terminoPrevisto`, `orcamentoAprovado` e `situacao`. A resposta usa `content` e os metadados de `page` (`size`, `number`, `totalElements` e `totalPages`). Uma busca sem resultados retorna `200` com conteúdo vazio. Filtros inválidos, período invertido e ordenação não suportada retornam `400` no formato de erro da API.
+As listagens aceitam os parâmetros `page`, `size` e `sort`. A paginação começa em `0`, com tamanho padrão de 20 registros e ordenação crescente por ID. Para expedições, os campos de ordenação permitidos são `id`, `codigo`, `titulo`, `inicioPrevisto`, `terminoPrevisto`, `orcamentoAprovado`, `situacao`, `caverna.id` e `caverna.nome`.
 
-A projeção consulta somente os campos exibidos, sem carregar entidades completas, coleções ou arquivos binários. `DISTINCT` e `COUNT(DISTINCT id)` evitam duplicar expedições e inflar a contagem quando vários setores atendem ao filtro. Sem filtro de dificuldade, a busca também inclui expedições sem setores.
+A consulta é implementada no repositório customizado com Criteria API, utilizando projeção para o DTO de resumo e contagem distinta para evitar duplicidade em pesquisas que envolvem setores.
 
-Para inspecionar o SQL na demonstração, inicie o servidor com `--spring.jpa.show-sql=true --spring.jpa.properties.hibernate.format_sql=true` e execute as requisições autenticadas. `ExpedicaoController` expõe a consulta e `ExpedicaoService` delega a busca ao repositório customizado.
+Para visualizar o SQL produzido pelo Hibernate, substitua o comando de inicialização do passo 4 pelo seguinte (mantendo as variáveis de ambiente):
+
+```powershell
+mvn spring-boot:run "-Dspring-boot.run.profiles=carga-inicial" "-Dspring-boot.run.arguments=--spring.jpa.show-sql=true --spring.jpa.properties.hibernate.format_sql=true"
+```
+
+## 10. Respostas HTTP
+
+| Status | Significado |
+| --- | --- |
+| 200 | Consulta ou atualização realizada |
+| 201 | Recurso criado |
+| 204 | Exclusão ou operação sem corpo de resposta |
+| 400 | Dados ou parâmetros inválidos |
+| 401 | Credenciais ou token ausentes ou inválidos |
+| 403 | Usuário sem permissão |
+| 404 | Recurso não encontrado |
+| 409 | Conflito de dados |
+| 500 | Erro interno inesperado |
+
+Os erros da API são tratados de forma global, com respostas JSON padronizadas.
